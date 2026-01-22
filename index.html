@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulación 3D del Sistema Solar - Evolución Temporal</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            overflow: hidden;
+            background: #000;
+            color: #fff;
+        }
+        
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 10px;
+            padding: 15px;
+            width: 300px;
+            z-index: 100;
+            border: 1px solid #444;
+            backdrop-filter: blur(5px);
+        }
+        
+        #info-panel h2 {
+            color: #4da6ff;
+            margin-bottom: 10px;
+            font-size: 1.4em;
+        }
+        
+        #planet-info {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #444;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        
+        .info-label {
+            color: #aaa;
+        }
+        
+        .info-value {
+            color: #fff;
+            font-weight: 500;
+        }
+        
+        #time-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            z-index: 100;
+            border: 1px solid #444;
+            backdrop-filter: blur(5px);
+        }
+        
+        button {
+            background: #2a5298;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #3a62a8;
+        }
+        
+        #time-display {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #ffcc00;
+            min-width: 200px;
+            text-align: center;
+        }
+        
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #time-slider {
+            width: 200px;
+        }
+        
+        #legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 10px;
+            padding: 15px;
+            width: 250px;
+            z-index: 100;
+            border: 1px solid #444;
+            backdrop-filter: blur(5px);
+        }
+        
+        #legend h3 {
+            color: #4da6ff;
+            margin-bottom: 10px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5em;
+            color: #4da6ff;
+            z-index: 200;
+        }
+        
+        #instructions {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            color: #aaa;
+            font-size: 0.9em;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="info-panel">
+            <h2>Sistema Solar - Simulación Evolutiva</h2>
+            <div class="info-row">
+                <span class="info-label">Tiempo transcurrido:</span>
+                <span id="current-time" class="info-value">0 millones de años</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Planetas visibles:</span>
+                <span id="planet-count" class="info-value">8</span>
+            </div>
+            <div id="planet-info">
+                <h3>Información del planeta</h3>
+                <p id="selected-planet-info">Haz clic en un planeta para ver sus datos</p>
+            </div>
+        </div>
+        
+        <div id="legend">
+            <h3>Leyenda de colores</h3>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #ff9900;"></div>
+                <span>Planeta rocoso</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #ff3333;"></div>
+                <span>Planeta gaseoso</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #4da6ff;"></div>
+                <span>Planeta helado</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #cccccc;"></div>
+                <span>Luna/satélite</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #ffff00;"></div>
+                <span>Estrella</span>
+            </div>
+        </div>
+        
+        <div id="time-controls">
+            <button id="pause-btn">Pausar</button>
+            <button id="reset-btn">Reiniciar</button>
+            <div id="time-display">0 millones de años</div>
+            <div class="slider-container">
+                <span>Velocidad:</span>
+                <input type="range" id="time-slider" min="1" max="100" value="10">
+            </div>
+        </div>
+        
+        <div id="instructions">
+            Usa la rueda del mouse para acercar/alejar • Haz clic y arrastra para rotar la vista • Haz clic en un planeta para ver sus datos
+        </div>
+        
+        <div id="loading">Cargando simulación 3D...</div>
+    </div>
+
+    <script>
+        // Datos científicos reales de los planetas (fuente: NASA)
+        const planetData = {
+            "sol": {
+                name: "Sol",
+                type: "star",
+                radius: 6.96, // en 10^5 km (696,000 km real)
+                distance: 0,
+                color: 0xFFFF00,
+                density: 1.41, // g/cm³
+                description: "Estrella de tipo G2V, secuencia principal.",
+                evolution: "Aumentará de tamaño convirtiéndose en una gigante roja en ~5,000 millones de años."
+            },
+            "mercurio": {
+                name: "Mercurio",
+                type: "rocky",
+                radius: 0.244, // en 10^3 km (2,440 km real)
+                distance: 5.79, // en 10^7 km (57.9 millones de km)
+                color: 0xCCCCCC,
+                density: 5.43,
+                description: "El planeta más pequeño y cercano al Sol.",
+                evolution: "Su superficie seguirá siendo bombardeada por meteoritos, con posible actividad volcánica ocasional."
+            },
+            "venus": {
+                name: "Venus",
+                type: "rocky",
+                radius: 0.605, // en 10^3 km (6,052 km real)
+                distance: 10.82, // en 10^7 km (108.2 millones de km)
+                color: 0xFFCC99,
+                density: 5.24,
+                description: "Planeta más caliente debido al efecto invernadero descontrolado.",
+                evolution: "Posible colisión con Mercurio en ~3,500 millones de años según algunas simulaciones."
+            },
+            "tierra": {
+                name: "Tierra",
+                type: "rocky",
+                radius: 0.637, // en 10^3 km (6,371 km real)
+                distance: 14.96, // en 10^7 km (149.6 millones de km)
+                color: 0x4da6ff,
+                density: 5.51,
+                description: "Único planeta conocido con vida.",
+                evolution: "Los océanos se evaporarán en ~1,000 millones de años debido al aumento de luminosidad solar."
+            },
+            "marte": {
+                name: "Marte",
+                type: "rocky",
+                radius: 0.339, // en 10^3 km (3,390 km real)
+                distance: 22.79, // en 10^7 km (227.9 millones de km)
+                color: 0xFF6633,
+                density: 3.93,
+                description: "El planeta rojo, con la montaña más alta del sistema solar.",
+                evolution: "Fobos se desintegrará formando un anillo en ~30-50 millones de años.",
+                moons: ["fobos", "deimos"]
+            },
+            "jupiter": {
+                name: "Júpiter",
+                type: "gaseous",
+                radius: 6.991, // en 10^3 km (69,911 km real)
+                distance: 77.86, // en 10^7 km (778.6 millones de km)
+                color: 0xFF9966,
+                density: 1.33,
+                description: "Planeta más grande, con la Gran Mancha Roja.",
+                evolution: "Perderá gradualmente sus bandas de nubes, la Gran Mancha Roja desaparecerá en ~20-30 años terrestres."
+            },
+            "saturno": {
+                name: "Saturno",
+                type: "gaseous",
+                radius: 5.823, // en 10^3 km (58,232 km real)
+                distance: 143.35, // en 10^7 km (1,433.5 millones de km)
+                color: 0xFAD5A5,
+                density: 0.69,
+                description: "Planeta con los anillos más extensos y visibles.",
+                evolution: "Sus anillos desaparecerán en ~100 millones de años debido a la lluvia de partículas."
+            },
+            "urano": {
+                name: "Urano",
+                type: "icy",
+                radius: 2.536, // en 10^3 km (25,362 km real)
+                distance: 287.25, // en 10^7 km (2,872.5 millones de km)
+                color: 0x99CCFF,
+                density: 1.27,
+                description: "Planeta inclinado 98°, gira de lado.",
+                evolution: "Cambios estacionales extremos debido a su inclinación axial."
+            },
+            "neptuno": {
+                name: "Neptuno",
+                type: "icy",
+                radius: 2.462, // en 10^3 km (24,622 km real)
+                distance: 449.51, // en 10^7 km (4,495.1 millones de km)
+                color: 0x3366FF,
+                density: 1.64,
+                description: "Planeta más ventoso, con vientos de hasta 2,100 km/h.",
+                evolution: "Posible migración orbital hacia el exterior del sistema solar."
+            },
+            "fobos": {
+                name: "Fobos",
+                type: "moon",
+                radius: 0.011, // en 10^3 km (11 km real)
+                distance: 0.009, // en 10^7 km (9,377 km de Marte)
+                color: 0xAAAAAA,
+                density: 1.88,
+                description: "Luna de Marte, se acerca 1.8 cm cada año al planeta.",
+                evolution: "Se desintegrará por fuerzas de marea formando un anillo alrededor de Marte en ~30-50 millones de años."
+            },
+            "deimos": {
+                name: "Deimos",
+                type: "moon",
+                radius: 0.006, // en 10^3 km (6.2 km real)
+                distance: 0.023, // en 10^7 km (23,460 km de Marte)
+                color: 0xBBBBBB,
+                density: 1.47,
+                description: "La luna más pequeña y externa de Marte.",
+                evolution: "Eventualmente escapará de la gravedad de Marte en ~50-100 millones de años."
+            }
+        };
+
+        // Variables globales
+        let scene, camera, renderer, controls;
+        let planets = {};
+        let time = 0; // en millones de años
+        let timeSpeed = 10; // millones de años por segundo de simulación
+        let isPaused = false;
+        let phobosRing = null;
+        let phobosRingParticles = [];
+        let selectedPlanet = null;
+        let raycaster, mouse;
+
+        // Inicialización
+        function init() {
+            // Crear escena
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x000011);
+            
+            // Crear cámara
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 5000);
+            camera.position.set(0, 200, 300);
+            
+            // Crear renderizador
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('container').appendChild(renderer.domElement);
+            
+            // Controles de órbita
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            
+            // Luz ambiental
+            const ambientLight = new THREE.AmbientLight(0x333333);
+            scene.add(ambientLight);
+            
+            // Luz direccional (sol)
+            const directionalLight = new THREE.DirectionalLight(0xFFFFFF, 1);
+            directionalLight.position.set(100, 100, 50);
+            scene.add(directionalLight);
+            
+            // Inicializar raycaster para interacción
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            
+            // Crear sistema solar
+            createSolarSystem();
+            
+            // Ocultar loading
+            document.getElementById('loading').style.display = 'none';
+            
+            // Event listeners
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('click', onCanvasClick);
+            
+            // Controles de tiempo
+            document.getElementById('pause-btn').addEventListener('click', togglePause);
+            document.getElementById('reset-btn').addEventListener('click', resetSimulation);
+            document.getElementById('time-slider').addEventListener('input', updateTimeSpeed);
+            
+            // Iniciar animación
+            animate();
+        }
+        
+        // Crear el sistema solar
+        function createSolarSystem() {
+            // Crear sol
+            createPlanet('sol', 0, 0, 0);
+            
+            // Crear planetas en sus órbitas
+            const planetsOrder = ['mercurio', 'venus', 'tierra', 'marte', 'jupiter', 'saturno', 'urano', 'neptuno'];
+            
+            planetsOrder.forEach((planetId, index) => {
+                const data = planetData[planetId];
+                const angle = (index / planetsOrder.length) * Math.PI * 2;
+                const distance = data.distance * 2; // Escalado para visualización
+                
+                const x = Math.cos(angle) * distance;
+                const z = Math.sin(angle) * distance;
+                
+                createPlanet(planetId, x, 0, z);
+                
+                // Crear órbita visual
+                createOrbit(distance);
+                
+                // Crear lunas de Marte
+                if (planetId === 'marte') {
+                    createMoon('fobos', planets['marte'].object, 5, 0.5);
+                    createMoon('deimos', planets['marte'].object, 8, 0.3);
+                }
+            });
+            
+            // Crear anillo inicial de Fobos (vacío por ahora)
+            createPhobosRing();
+        }
+        
+        // Crear un planeta
+        function createPlanet(id, x, y, z) {
+            const data = planetData[id];
+            
+            // Escala los radios para visualización (demasiado grandes en escala real)
+            let radius = data.radius;
+            if (id === 'sol') {
+                radius = radius * 0.05; // El sol es enorme, reducimos mucho
+            } else {
+                radius = radius * 0.5; // Planetas más pequeños
+            }
+            
+            // Crear geometría y material
+            const geometry = new THREE.SphereGeometry(radius, 32, 32);
+            const material = new THREE.MeshPhongMaterial({ 
+                color: data.color,
+                shininess: 30
+            });
+            
+            // Crear malla
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(x, y, z);
+            mesh.userData = { id, type: data.type };
+            
+            // Añadir a la escena
+            scene.add(mesh);
+            
+            // Guardar referencia
+            planets[id] = {
+                object: mesh,
+                data: data,
+                originalRadius: radius,
+                originalPosition: { x, y, z }
+            };
+            
+            // Añadir etiqueta
+            createPlanetLabel(mesh, data.name);
+        }
+        
+        // Crear una luna
+        function createMoon(id, parentPlanet, distance, speed) {
+            const data = planetData[id];
+            const radius = data.radius * 1.5; // Escala aumentada para visibilidad
+            
+            const geometry = new THREE.SphereGeometry(radius, 16, 16);
+            const material = new THREE.MeshPhongMaterial({ 
+                color: data.color,
+                shininess: 10
+            });
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.userData = { id, type: data.type, parentId: parentPlanet.userData.id, distance, speed };
+            
+            scene.add(mesh);
+            
+            planets[id] = {
+                object: mesh,
+                data: data,
+                originalRadius: radius,
+                parent: parentPlanet,
+                distance: distance,
+                speed: speed,
+                angle: Math.random() * Math.PI * 2
+            };
+        }
+        
+        // Crear anillo de Fobos
+        function createPhobosRing() {
+            const ringGeometry = new THREE.RingGeometry(7, 12, 64);
+            const ringMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0x888888, 
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.3
+            });
+            
+            phobosRing = new THREE.Mesh(ringGeometry, ringMaterial);
+            phobosRing.rotation.x = Math.PI / 2;
+            phobosRing.visible = false; // Inicialmente invisible
+            
+            if (planets['marte']) {
+                phobosRing.position.copy(planets['marte'].object.position);
+            }
+            
+            scene.add(phobosRing);
+            
+            // Crear partículas para el anillo
+            createRingParticles();
+        }
+        
+        // Crear partículas para el anillo
+        function createRingParticles() {
+            const particleCount = 500;
+            const particleGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            
+            for (let i = 0; i < particleCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 7 + Math.random() * 5;
+                const height = (Math.random() - 0.5) * 2;
+                
+                positions[i * 3] = Math.cos(angle) * radius;
+                positions[i * 3 + 1] = height;
+                positions[i * 3 + 2] = Math.sin(angle) * radius;
+            }
+            
+            particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            const particleMaterial = new THREE.PointsMaterial({
+                color: 0xAAAAAA,
+                size: 0.1,
+                transparent: true,
+                opacity: 0.6
+            });
+            
+            const particles = new THREE.Points(particleGeometry, particleMaterial);
+            phobosRingParticles.push(particles);
+            scene.add(particles);
+        }
+        
+        // Crear órbita visual
+        function createOrbit(radius) {
+            const points = [];
+            const segments = 64;
+            
+            for (let i = 0; i <= segments; i++) {
+                const angle = (i / segments) * Math.PI * 2;
+                points.push(new THREE.Vector3(
+                    Math.cos(angle) * radius,
+                    0,
+                    Math.sin(angle) * radius
+                ));
+            }
+            
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineBasicMaterial({ 
+                color: 0x333355,
+                transparent: true,
+                opacity: 0.3
+            });
+            
+            const orbit = new THREE.Line(geometry, material);
+            scene.add(orbit);
+        }
+        
+        // Crear etiqueta para planeta
+        function createPlanetLabel(planetMesh, text) {
+            // En una implementación real, usaríamos CSS2DRenderer o CSS3DRenderer
+            // Para simplificar, solo almacenamos la información para mostrar en el panel
+        }
+        
+        // Actualizar simulación según el tiempo
+        function updateSimulation(deltaTime) {
+            if (isPaused) return;
+            
+            // Actualizar tiempo
+            time += (timeSpeed * deltaTime) / 1000; // Convertir a millones de años
+            updateTimeDisplay();
+            
+            // Rotar planetas sobre su eje
+            Object.keys(planets).forEach(id => {
+                if (id !== 'sol') {
+                    planets[id].object.rotation.y += 0.01 * deltaTime / 1000;
+                }
+            });
+            
+            // Actualizar órbitas de las lunas
+            updateMoons(deltaTime);
+            
+            // Simular evolución de Fobos
+            simulatePhobosEvolution();
+            
+            // Simular evolución de otros planetas
+            simulatePlanetaryEvolution();
+        }
+        
+        // Actualizar lunas
+        function updateMoons(deltaTime) {
+            Object.keys(planets).forEach(id => {
+                const planet = planets[id];
+                if (planet.parent) {
+                    planet.angle += planet.speed * deltaTime / 10000;
+                    
+                    const parentPos = planet.parent.position;
+                    planet.object.position.x = parentPos.x + Math.cos(planet.angle) * planet.distance;
+                    planet.object.position.z = parentPos.z + Math.sin(planet.angle) * planet.distance;
+                    planet.object.position.y = parentPos.y + (Math.sin(planet.angle * 2) * 0.5);
+                    
+                    // Actualizar partículas del anillo si existe
+                    if (id === 'fobos' && phobosRing) {
+                        phobosRing.position.copy(parentPos);
+                        phobosRingParticles.forEach(particles => {
+                            particles.position.copy(parentPos);
+                        });
+                    }
+                }
+            });
+        }
+        
+        // Simular evolución de Fobos
+        function simulatePhobosEvolution() {
+            const phobos = planets['fobos'];
+            const mars = planets['marte'];
+            
+            if (!phobos || !mars) return;
+            
+            // Fórmula científica: Fobos se acerca a Marte aproximadamente 1.8 cm por año
+            // Esto significa que en 1 millón de años se acerca 18 km
+            const approachRate = 0.018; // en km por mil años (escalado para visualización)
+            const currentDistance = phobos.distance;
+            
+            // Reducir distancia con el tiempo
+            if (time > 10 && currentDistance > 3) {
+                phobos.distance = Math.max(3, currentDistance - (approachRate * timeSpeed * 0.001));
+            }
+            
+            // Fobos comienza a desintegrarse después de ~30 millones de años
+            if (time > 30 && time < 50) {
+                const disintegrationFactor = (time - 30) / 20; // 0 a 1 en 20 millones de años
+                
+                // Reducir tamaño de Fobos
+                phobos.object.scale.setScalar(1 - disintegrationFactor * 0.7);
+                
+                // Hacer visible el anillo y aumentar su opacidad
+                if (phobosRing) {
+                    phobosRing.visible = true;
+                    phobosRing.material.opacity = 0.3 + disintegrationFactor * 0.5;
+                    
+                    // Actualizar opacidad de las partículas
+                    phobosRingParticles.forEach(particles => {
+                        particles.material.opacity = 0.6 * disintegrationFactor;
+                    });
+                }
+            }
+            
+            // Fobos completamente desintegrado después de 50 millones de años
+            if (time >= 50) {
+                if (phobos.object.visible) {
+                    phobos.object.visible = false;
+                    
+                    // Anillo completamente formado
+                    if (phobosRing) {
+                        phobosRing.material.opacity = 0.8;
+                        
+                        phobosRingParticles.forEach(particles => {
+                            particles.material.opacity = 0.6;
+                        });
+                    }
+                }
+            }
+        }
+        
+        // Simular evolución planetaria
+        function simulatePlanetaryEvolution() {
+            // Júpiter: cambios en la Gran Mancha Roja
+            const jupiter = planets['jupiter'];
+            if (jupiter && time > 0.02) { // 20,000 años (escalado)
+                // La Gran Mancha Roja se está encogiendo
+                const spotShrink = Math.min(1, time / 0.1); // Escala 0-1 en 100,000 años
+                // Podríamos cambiar el color para representar esto
+                const newColor = new THREE.Color(jupiter.data.color);
+                newColor.r += spotShrink * 0.1;
+                jupiter.object.material.color = newColor;
+            }
+            
+            // Saturno: pérdida de anillos (en ~100 millones de años)
+            const saturn = planets['saturno'];
+            if (saturn && time > 50) {
+                const ringLoss = Math.min(1, (time - 50) / 50); // 0-1 entre 50-100 millones de años
+                // Podríamos representar esto visualmente
+                saturn.object.material.opacity = 1 - ringLoss * 0.2;
+            }
+            
+            // Tierra: aumento de temperatura, evaporación de océanos (~1,000 millones de años)
+            const earth = planets['tierra'];
+            if (earth && time > 1000) {
+                const oceanLoss = Math.min(1, (time - 1000) / 1000);
+                // Cambiar color a marrón/rojo
+                const newColor = new THREE.Color(earth.data.color);
+                newColor.r += oceanLoss * 0.5;
+                newColor.g -= oceanLoss * 0.3;
+                newColor.b -= oceanLoss * 0.3;
+                earth.object.material.color = newColor;
+            }
+            
+            // Sol: aumento de luminosidad (~5,000 millones de años)
+            const sun = planets['sol'];
+            if (sun && time > 5000) {
+                const sunExpansion = Math.min(1, (time - 5000) / 1000);
+                sun.object.scale.setScalar(1 + sunExpansion * 2);
+                
+                // Cambiar color a naranja/rojo
+                const newColor = new THREE.Color(sun.data.color);
+                newColor.r += sunExpansion * 0.5;
+                newColor.g -= sunExpansion * 0.5;
+                sun.object.material.color = newColor;
+            }
+        }
+        
+        // Actualizar visualización del tiempo
+        function updateTimeDisplay() {
+            let timeText;
+            
+            if (time < 1) {
+                timeText = `${(time * 1000).toFixed(0)} mil años`;
+            } else if (time < 1000) {
+                timeText = `${time.toFixed(1)} millones de años`;
+            } else {
+                timeText = `${(time / 1000).toFixed(2)} mil millones de años`;
+            }
+            
+            document.getElementById('current-time').textContent = timeText;
+            document.getElementById('time-display').textContent = timeText;
+        }
+        
+        // Manejar clic en el canvas
+        function onCanvasClick(event) {
+            // Calcular posición normalizada del mouse
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            // Actualizar raycaster
+            raycaster.setFromCamera(mouse, camera);
+            
+            // Calcular objetos intersectados
+            const intersects = raycaster.intersectObjects(scene.children);
+            
+            if (intersects.length > 0) {
+                const object = intersects[0].object;
+                
+                // Buscar información del planeta
+                if (object.userData.id) {
+                    selectPlanet(object.userData.id);
+                }
+            }
+        }
+        
+        // Seleccionar planeta y mostrar información
+        function selectPlanet(planetId) {
+            selectedPlanet = planetId;
+            const data = planetData[planetId];
+            
+            // Actualizar panel de información
+            const infoHtml = `
+                <div class="info-row">
+                    <span class="info-label">Nombre:</span>
+                    <span class="info-value">${data.name}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Tipo:</span>
+                    <span class="info-value">${data.type === 'rocky' ? 'Rocoso' : data.type === 'gaseous' ? 'Gaseoso' : data.type === 'icy' ? 'Helado' : data.type === 'star' ? 'Estrella' : 'Luna'}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Densidad:</span>
+                    <span class="info-value">${data.density} g/cm³</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Radio:</span>
+                    <span class="info-value">${data.type === 'star' ? (data.radius * 100).toFixed(0) + ' mil km' : data.radius.toFixed(3) + ' mil km'}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Distancia al sol:</span>
+                    <span class="info-value">${data.distance > 0 ? data.distance.toFixed(1) + ' millones de km' : 'N/A'}</span>
+                </div>
+                <div style="margin-top: 15px; color: #aaa; font-size: 0.9em;">
+                    ${data.description}
+                </div>
+                <div style="margin-top: 10px; color: #ffcc00; font-size: 0.9em;">
+                    <strong>Evolución (${time.toFixed(1)} millones de años):</strong> ${data.evolution || 'Cambios menores en escala de tiempo actual.'}
+                </div>
+            `;
+            
+            document.getElementById('selected-planet-info').innerHTML = infoHtml;
+            
+            // Resaltar planeta seleccionado (cambiar tamaño temporalmente)
+            Object.keys(planets).forEach(id => {
+                const planet = planets[id];
+                if (planet.object.userData.id === planetId) {
+                    // Aumentar tamaño temporalmente
+                    const originalScale = planet.object.scale.x;
+                    planet.object.scale.setScalar(originalScale * 1.2);
+                    
+                    // Restaurar tamaño después de 1 segundo
+                    setTimeout(() => {
+                        planet.object.scale.setScalar(originalScale);
+                    }, 1000);
+                }
+            });
+        }
+        
+        // Alternar pausa
+        function togglePause() {
+            isPaused = !isPaused;
+            document.getElementById('pause-btn').textContent = isPaused ? 'Continuar' : 'Pausar';
+        }
+        
+        // Reiniciar simulación
+        function resetSimulation() {
+            time = 0;
+            updateTimeDisplay();
+            
+            // Restaurar planetas a estado inicial
+            Object.keys(planets).forEach(id => {
+                const planet = planets[id];
+                
+                if (planet.parent) {
+                    // Restaurar lunas
+                    planet.distance = planet.originalDistance || planet.distance;
+                    planet.object.scale.setScalar(1);
+                    planet.object.visible = true;
+                } else {
+                    // Restaurar planetas
+                    planet.object.scale.setScalar(1);
+                    planet.object.material.color.setHex(planet.data.color);
+                    planet.object.material.opacity = 1;
+                    
+                    if (id === 'sol') {
+                        planet.object.position.set(0, 0, 0);
+                    }
+                }
+            });
+            
+            // Restaurar anillo de Fobos
+            if (phobosRing) {
+                phobosRing.visible = false;
+                phobosRing.material.opacity = 0.3;
+                
+                phobosRingParticles.forEach(particles => {
+                    particles.material.opacity = 0;
+                });
+            }
+            
+            // Restaurar planeta seleccionado
+            selectedPlanet = null;
+            document.getElementById('selected-planet-info').textContent = 'Haz clic en un planeta para ver sus datos';
+        }
+        
+        // Actualizar velocidad del tiempo
+        function updateTimeSpeed(event) {
+            timeSpeed = parseInt(event.target.value);
+        }
+        
+        // Ajustar tamaño de ventana
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // Bucle de animación
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const deltaTime = clock.getDelta() * 1000; // en milisegundos
+            
+            // Actualizar simulación
+            updateSimulation(deltaTime);
+            
+            // Actualizar controles
+            controls.update();
+            
+            // Renderizar
+            renderer.render(scene, camera);
+        }
+        
+        // Inicializar reloj para deltaTime
+        const clock = new THREE.Clock();
+        
+        // Iniciar aplicación cuando se cargue la página
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
